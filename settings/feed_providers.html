@@ -6,11 +6,17 @@
     <title>Settings</title>
     <link rel="stylesheet" href="../style.css">
     <script src="../auth.js"></script>
+    <script src="feed_settings_storage.js"></script>
     <style>
-        .provider-grid {
+        .provider-grid,
+        .summary-grid {
             display: grid;
-            grid-template-columns: repeat(2, minmax(320px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
             gap: 20px;
+        }
+
+        .provider-grid {
+            align-items: start;
         }
 
         .provider-card,
@@ -19,150 +25,99 @@
             border: 1px solid #e0e0e0;
             border-radius: 8px;
             padding: 20px;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
         }
 
         .provider-card-header,
-        .feed-card-header {
+        .summary-item {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 12px;
         }
 
-        .status-dot {
-            display: inline-block;
-            width: 14px;
-            height: 14px;
-            border-radius: 50%;
-            background: #28a745;
-        }
-
-        .status-dot.error {
-            background: #ff5b62;
-        }
-
-        .feed-card {
-            margin-top: 16px;
-            padding: 16px;
-            border: 1px solid #e1e5ea;
-            border-radius: 8px;
-            background: #f8f9fa;
-        }
-
-        .feed-card.expandable {
-            cursor: pointer;
-        }
-
-        .feed-card.expandable .feed-details {
-            display: none;
-        }
-
-        .feed-card.expandable.expanded .feed-details {
+        .feed-list,
+        .feed-row {
             display: grid;
-        }
-
-        .feed-toggle {
-            color: #667085;
-            font-size: 18px;
-            transition: transform 0.2s;
-        }
-
-        .feed-card.expanded .feed-toggle {
-            transform: rotate(180deg);
-        }
-
-        .feed-details {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(160px, 1fr));
-            gap: 18px;
-            margin-top: 18px;
-        }
-
-        .feed-label {
-            color: #667085;
-            font-size: 13px;
-            margin-bottom: 6px;
-        }
-
-        .summary-grid {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(160px, 1fr));
-            gap: 14px;
-        }
-
-        .edit-provider-modal {
-            width: min(760px, 92vw);
-        }
-
-        .edit-provider-form {
-            display: grid;
-            gap: 16px;
-        }
-
-        .edit-provider-form .form-row {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(180px, 1fr));
-            gap: 14px;
-        }
-
-        .edit-provider-form input {
-            width: 100%;
-            min-width: 0 !important;
-            height: 42px;
-            box-sizing: border-box;
-        }
-
-        .edit-provider-form input[readonly] {
-            background: #f1f3f5;
-            color: #667085;
-        }
-
-        .edit-feed-row {
-            display: grid;
-            grid-template-columns: 1fr auto;
             gap: 12px;
-            align-items: end;
+        }
+
+        .feed-list:not(:empty),
+        .feed-empty {
+            margin-top: 16px;
+        }
+
+        .feed-row,
+        .summary-item {
             padding: 12px;
             border: 1px solid #e1e5ea;
             border-radius: 8px;
             background: #f8f9fa;
         }
 
-        .provider-actions {
+        .feed-controls {
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
         }
 
-        .danger-button {
-            min-height: 42px;
-            padding: 10px 18px;
+        .feed-name {
+            flex: 1 1 120px;
+            width: 100%;
+            min-width: 0;
+            padding: 7px 9px;
+            border: 1px solid #cbd5df;
+            border-radius: 4px;
+            color: inherit;
+            font: inherit;
+        }
+
+        .feed-controls button,
+        .provider-card-header button {
+            min-height: 34px;
+        }
+
+        .feed-row .form-feedback {
+            margin: 0;
+        }
+
+        .feed-empty {
+            color: #667085;
+        }
+
+        .summary-card {
+            margin-top: 20px;
+        }
+
+        .summary-grid {
+            margin-top: 16px;
+        }
+
+        #deleteFeedDialog {
+            position: fixed;
+            inset: 0;
+            margin: auto;
+            height: fit-content;
             border: 0;
-            border-radius: 6px;
-            background: #dc3545;
-            color: #fff;
-            cursor: pointer;
-            font-weight: 600;
         }
 
-        .modal-actions {
-            display: flex;
-            justify-content: flex-end;
-            gap: 10px;
-            margin-top: 18px;
+        #deleteFeedDialog::backdrop {
+            background: rgba(0, 0, 0, 0.5);
         }
 
-        @media (max-width: 980px) {
-            .provider-grid,
-            .summary-grid {
-                grid-template-columns: 1fr;
-            }
+        .delete-feed-btn,
+        #confirmDeleteFeed {
+            background-color: #dc3545;
+        }
 
-            .edit-provider-form .form-row,
-            .edit-feed-row {
-                grid-template-columns: 1fr;
-            }
+        .delete-feed-btn:hover,
+        #confirmDeleteFeed:hover {
+            background-color: #b02a37;
+        }
+
+        .cancel-add-feed {
+            background-color: #667085;
         }
     </style>
 </head>
@@ -179,259 +134,266 @@
         <main class="split-layout">
             <div class="form-side">
                 <nav class="settings-tabs" aria-label="Settings sections">
-                    <a href="feed_providers.html" class="settings-tab active">Feed Providers</a>
+                    <a href="feed_providers.html" class="settings-tab active" aria-current="page">Feed Providers</a>
                     <a href="consumers.html" class="settings-tab">Consumers</a>
                 </nav>
+
+                <p id="providerLoadError" class="form-feedback" role="alert" hidden></p>
                 <div class="provider-grid">
-                    <section class="provider-card">
+                    <section class="provider-card" data-provider="SportRadar" aria-labelledby="sport-radar-title">
                         <div class="provider-card-header">
-                            <h2 style="margin: 0;">SportRadar</h2>
-                            <div class="provider-actions">
-                                <button type="button" class="btn-action edit-provider-btn" data-provider="SportRadar">Edit</button>
-                            </div>
+                            <h2 id="sport-radar-title">SportRadar</h2>
+                            <button type="button" class="btn-action add-feed-btn" aria-label="Add a SportRadar feed">Add</button>
                         </div>
-
-                        <div class="feed-card expandable expanded">
-                            <div class="feed-card-header">
-                                <div><strong>Feed 1</strong> <span class="status-dot" style="margin-left: 10px;"></span></div>
-                                <span class="feed-toggle">⌄</span>
-                            </div>
-                            <div class="feed-details">
-                                <div><div class="feed-label">Feed Status</div><strong style="color: #28a745;">Up</strong></div>
-                                <div><div class="feed-label">Time of Last Message Received</div><strong>10:42:15 AM</strong></div>
-                                <div><div class="feed-label">Uptime Since Last Failure</div><strong>2h 15m</strong></div>
-                            </div>
-                        </div>
-
-                        <div class="feed-card expandable" id="sportRadarFeed2">
-                            <div class="feed-card-header">
-                                <div><strong>Feed 2</strong> <span class="status-dot error" style="margin-left: 10px;"></span></div>
-                                <span class="feed-toggle">⌄</span>
-                            </div>
-                            <div class="feed-details">
-                                <div><div class="feed-label">Feed Status</div><strong style="color: #ff5b62;">Error</strong></div>
-                                <div><div class="feed-label">Time of Last Message Received</div><strong>08:15:40 AM</strong></div>
-                                <div><div class="feed-label">Failure Reason</div><strong>Connection timeout</strong></div>
-                                <div><div class="feed-label">Uptime Since Last Failure</div><strong>-</strong></div>
-                            </div>
-                        </div>
+                        <div class="feed-list"></div>
+                        <p class="feed-empty" hidden>No feeds.</p>
                     </section>
 
-                    <section class="provider-card">
+                    <section class="provider-card" data-provider="ExeFeed" aria-labelledby="exe-feed-title">
                         <div class="provider-card-header">
-                            <h2 style="margin: 0;">ExeFeed</h2>
-                            <div class="provider-actions">
-                                <button type="button" class="btn-action edit-provider-btn" data-provider="ExeFeed">Edit</button>
-                            </div>
+                            <h2 id="exe-feed-title">ExeFeed</h2>
+                            <button type="button" class="btn-action add-feed-btn" aria-label="Add an ExeFeed feed">Add</button>
                         </div>
-
-                        <div class="feed-card expandable expanded">
-                            <div class="feed-card-header">
-                                <div><strong>Feed 1</strong> <span class="status-dot" style="margin-left: 10px;"></span></div>
-                                <span class="feed-toggle">⌄</span>
-                            </div>
-                            <div class="feed-details">
-                                <div><div class="feed-label">Feed Status</div><strong style="color: #28a745;">Up</strong></div>
-                                <div><div class="feed-label">Time of Last Message Received</div><strong>10:41:52 AM</strong></div>
-                            </div>
-                        </div>
+                        <div class="feed-list"></div>
+                        <p class="feed-empty" hidden>No feeds.</p>
                     </section>
                 </div>
 
-                <section class="summary-card" style="margin-top: 20px;">
-                    <h2 style="margin: 0 0 18px;">Feed Summary</h2>
-                    <div class="summary-grid">
-                        <div class="feed-card" style="margin: 0;"><strong>Total Providers</strong><strong style="float: right;">2</strong></div>
-                        <div class="feed-card" style="margin: 0;"><strong>Total Feeds</strong><strong style="float: right;">3</strong></div>
+                <section class="summary-card">
+                    <h2>Feed Summary</h2>
+                    <div class="summary-grid" aria-live="polite">
+                        <div class="summary-item"><strong>Total Providers</strong><span id="totalProviders">2</span></div>
+                        <div class="summary-item"><strong>Total Feeds</strong><span id="totalFeeds">3</span></div>
                     </div>
                 </section>
             </div>
         </main>
     </div>
 
-    <div id="editProviderModal" class="modal">
-        <div class="modal-content edit-provider-modal">
-            <span class="close-modal" id="closeEditProviderBtn">&times;</span>
-            <h3>Edit Feed Provider</h3>
-            <div class="edit-provider-form">
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="providerNameInput">Provider Name</label>
-                        <input id="providerNameInput" type="text" readonly>
-                    </div>
-                </div>
-                <div>
-                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px;">
-                        <strong>Feeds</strong>
-                        <button type="button" id="addFeedRowBtn" class="btn-action">Add feed</button>
-                    </div>
-                    <div id="editFeedRows" style="display: grid; gap: 10px;">
-                        <div class="edit-feed-row">
-                            <div class="form-group">
-                                <label>Feed Name</label>
-                                <input type="text" placeholder="Feed name" value="Feed 1">
-                            </div>
-                            <button type="button" class="danger-button delete-feed-row-btn">Delete</button>
-                        </div>
-                    </div>
-                </div>
+    <template id="feedRowTemplate">
+        <form class="feed-row">
+            <div class="feed-controls">
+                <input class="feed-name" type="text" placeholder="Feed name" required>
+                <button type="submit" class="btn-action save-feed-btn">Save</button>
+                <button type="button" class="btn-action delete-feed-btn">Delete</button>
             </div>
-            <p id="providerSaveError" class="form-feedback" role="alert" hidden></p>
-            <div class="modal-actions">
-                <button type="button" id="cancelEditProviderBtn" class="btn-secondary">Cancel</button>
-                <button type="button" id="saveProviderBtn" class="btn-primary">Save changes</button>
-            </div>
-        </div>
-    </div>
+            <p class="form-feedback" role="alert" hidden></p>
+        </form>
+    </template>
 
-    <div id="deleteFeedModal" class="modal">
-        <div class="modal-content">
-            <span class="close-modal" id="closeDeleteFeedBtn">&times;</span>
-            <h3>Delete Feed</h3>
-            <p style="color: #666; margin: 0;">Are you sure you want to delete this feed from the provider form?</p>
-            <div class="modal-actions">
-                <button type="button" id="cancelDeleteFeedBtn" class="btn-secondary">Cancel</button>
-                <button type="button" id="confirmDeleteFeedBtn" class="danger-button">Delete feed</button>
-            </div>
-        </div>
-    </div>
+    <dialog id="deleteFeedDialog" class="modal-content" aria-labelledby="deleteFeedTitle" aria-describedby="deleteFeedText">
+        <h3 id="deleteFeedTitle">Delete Feed</h3>
+        <p id="deleteFeedText"></p>
+        <p id="deleteFeedError" class="form-feedback" role="alert" hidden></p>
+        <form method="dialog" class="modal-actions">
+            <button type="submit" id="cancelDeleteFeed" class="btn-secondary" autofocus>Cancel</button>
+            <button type="button" id="confirmDeleteFeed" class="btn-primary">Delete feed</button>
+        </form>
+    </dialog>
 
     <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            document.querySelectorAll('.feed-card.expandable').forEach(card => {
-                card.addEventListener('click', () => {
-                    card.classList.toggle('expanded');
-                });
-            });
+        const feedRowTemplate = document.getElementById('feedRowTemplate');
+        const deleteDialog = document.getElementById('deleteFeedDialog');
+        const cancelDeleteButton = document.getElementById('cancelDeleteFeed');
+        const confirmDeleteButton = document.getElementById('confirmDeleteFeed');
 
-            let providerFeeds = {
-                SportRadar: [
-                    { name: 'Feed 1' },
-                    { name: 'Feed 2' }
-                ],
-                ExeFeed: [
-                    { name: 'Feed 1' }
-                ]
-            };
-
-            const storageKey = 'multifeed:provider-settings:v1';
-            const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-            try { const saved = localStorage.getItem(storageKey); if (saved) { const parsed=JSON.parse(saved); if (!Array.isArray(parsed.SportRadar)||!Array.isArray(parsed.ExeFeed)||Object.values(parsed).some(feeds=>!Array.isArray(feeds)||feeds.some(feed=>typeof feed.name!=='string'))) throw Error(); providerFeeds=parsed; } }
-            catch { document.getElementById('saveProviderBtn').disabled=true; }
-            const providerCards = [...document.querySelectorAll('.provider-card')];
-            const originalCards = new Map();
-            providerCards.forEach(card => { const provider=card.querySelector('.edit-provider-btn').dataset.provider; card.querySelectorAll('.feed-card').forEach(feed => originalCards.set(provider+' - '+feed.querySelector('strong').textContent,feed.cloneNode(true))); });
-            function renderFeeds() {
-                providerCards.forEach(card => {
-                    const provider=card.querySelector('.edit-provider-btn').dataset.provider;
-                    card.querySelectorAll('.feed-card').forEach(feed=>feed.remove());
-                    providerFeeds[provider].forEach(feed=>{
-                        const original=originalCards.get(provider+' - '+feed.name);
-                        const node=original?original.cloneNode(true):document.createElement('div');
-                        if(!original){node.className='feed-card';node.innerHTML='<strong>'+escape(feed.name)+'</strong><p style="margin-top:8px;color:#667085">No status received</p>';}
-                        else {node.tabIndex=0;node.setAttribute('role','button');node.setAttribute('aria-expanded',String(node.classList.contains('expanded')));const toggle=()=>{node.classList.toggle('expanded');node.setAttribute('aria-expanded',String(node.classList.contains('expanded')));};node.addEventListener('click',toggle);node.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();toggle();}});}
-                        card.appendChild(node);
-                    });
-                });
-                const totals=document.querySelectorAll('.summary-grid .feed-card strong:last-child');
-                if(totals[0])totals[0].textContent=Object.keys(providerFeeds).length;
-                if(totals[1])totals[1].textContent=Object.values(providerFeeds).flat().length;
-            }
-            renderFeeds();
-            const editProviderModal = document.getElementById('editProviderModal');
-            const deleteFeedModal = document.getElementById('deleteFeedModal');
-            const editFeedRows = document.getElementById('editFeedRows');
-            let feedRowPendingDelete = null;
-
-            function createFeedRow(feed = { name: '' }) {
-                const row = document.createElement('div');
-                row.className = 'edit-feed-row';
-                row.innerHTML = `
-                    <div class="form-group">
-                        <label>Feed Name</label>
-                        <input type="text" placeholder="Feed name" value="${escape(feed.name)}">
-                    </div>
-                    <button type="button" class="danger-button delete-feed-row-btn">Delete</button>
-                `;
-                return row;
-            }
-
-            function bindDeleteFeedButtons() {
-                document.querySelectorAll('.delete-feed-row-btn').forEach(button => {
-                    button.onclick = () => {
-                        feedRowPendingDelete = button.closest('.edit-feed-row');
-                        deleteFeedModal.style.display = 'flex';
-                    };
-                });
-            }
-
-            function openProviderModal(providerName) {
-                document.getElementById('providerNameInput').value = providerName;
-                document.getElementById('providerSaveError').hidden=!document.getElementById('saveProviderBtn').disabled;
-                if(document.getElementById('saveProviderBtn').disabled)document.getElementById('providerSaveError').textContent='Saved provider settings could not be read. Reload after restoring the saved data.';
-                editFeedRows.innerHTML = '';
-                providerFeeds[providerName].forEach(feed => {
-                    editFeedRows.appendChild(createFeedRow(feed));
-                });
-                editProviderModal.style.display = 'flex';
-                bindDeleteFeedButtons();
-            }
-
-            document.querySelectorAll('.edit-provider-btn').forEach(button => {
-                button.addEventListener('click', event => {
-                    event.stopPropagation();
-                    openProviderModal(button.dataset.provider);
-                });
-            });
-
-            document.getElementById('closeEditProviderBtn').addEventListener('click', () => {
-                editProviderModal.style.display = 'none';
-            });
-            document.getElementById('cancelEditProviderBtn').addEventListener('click', () => {
-                editProviderModal.style.display = 'none';
-            });
-            document.getElementById('saveProviderBtn').addEventListener('click', () => {
-                const error=document.getElementById('providerSaveError');
-                try {
-                    const provider=document.getElementById('providerNameInput').value;
-                    const names=[...editFeedRows.querySelectorAll('input')].map(input=>input.value.trim());
-                    if(!names.length||names.some(name=>!name))throw Error('Enter a name for every feed. Keep at least one feed.');
-                    if(new Set(names.map(name=>name.toLowerCase())).size!==names.length)throw Error('Feed names must be unique within this provider.');
-                    const consumers=JSON.parse(localStorage.getItem('multifeed:consumers:v1')||'null')||[{feeds:['SportRadar - Feed 1','SportRadar - Feed 2','ExeFeed - Feed 1']}];
-                    const removed=providerFeeds[provider].filter(feed=>!names.includes(feed.name));
-                    if(removed.some(feed=>consumers.some(consumer=>consumer.feeds.includes(provider+' - '+feed.name))))throw Error('A feed is used by a consumer. Remove it from the consumer before renaming or deleting it.');
-                    const fresh=JSON.parse(localStorage.getItem(storageKey)||'null')||providerFeeds;
-                    if(JSON.stringify(fresh[provider])!==JSON.stringify(providerFeeds[provider]))throw Error('Provider settings changed. Reload and review them before saving.');
-                    const next={...fresh,[provider]:names.map(name=>({name}))};
-                    localStorage.setItem(storageKey,JSON.stringify(next));providerFeeds=next;renderFeeds();editProviderModal.style.display='none';
-                }catch(problem){error.textContent=problem.message;error.hidden=false;}
-            });
-            document.getElementById('addFeedRowBtn').addEventListener('click', () => {
-                editFeedRows.appendChild(createFeedRow());
-                bindDeleteFeedButtons();
-            });
-            document.getElementById('closeDeleteFeedBtn').addEventListener('click', () => {
-                deleteFeedModal.style.display = 'none';
-            });
-            document.getElementById('cancelDeleteFeedBtn').addEventListener('click', () => {
-                deleteFeedModal.style.display = 'none';
-            });
-            document.getElementById('confirmDeleteFeedBtn').addEventListener('click', () => {
-                if (feedRowPendingDelete && editFeedRows.children.length > 1) {
-                    feedRowPendingDelete.remove();
-                }
-                feedRowPendingDelete = null;
-                deleteFeedModal.style.display = 'none';
-            });
-            window.addEventListener('click', event => {
-                if (event.target === editProviderModal) {
-                    editProviderModal.style.display = 'none';
-                }
-                if (event.target === deleteFeedModal) {
-                    deleteFeedModal.style.display = 'none';
-                }
-            });
+        deleteDialog.addEventListener('cancel', event => {
+            if (confirmDeleteButton.disabled) event.preventDefault();
         });
+
+        function showError(feedback, error) {
+            feedback.textContent = error.message;
+            feedback.hidden = false;
+        }
+
+        function updateSummary(providers) {
+            document.getElementById('totalProviders').textContent = Object.keys(providers).length;
+            document.getElementById('totalFeeds').textContent = Object.values(providers).flat().length;
+        }
+
+        async function saveFeeds(provider, nextFeeds, deletedFeed = null) {
+            const expected = JSON.stringify(provider.feeds);
+            const { providers } = await FeedSettings.update(settings => {
+                if (JSON.stringify(settings.providers[provider.name]) !== expected) {
+                    throw new Error('Provider settings changed. Reload and review them before saving.');
+                }
+                if (deletedFeed && settings.consumers.some(consumer => consumer.feeds.includes(deletedFeed.id))) {
+                    throw new Error('This feed is used by a consumer. Remove the feed from the consumer before deleting it.');
+                }
+                settings.providers[provider.name] = nextFeeds;
+            });
+            provider.feeds = nextFeeds;
+            updateSummary(providers);
+        }
+
+        function readFeedName(input, provider, currentFeed) {
+            const name = input.value.trim();
+            if (!name) throw new Error('Enter a feed name.');
+            if (provider.feeds.some(feed => feed !== currentFeed && feed.name.toLowerCase() === name.toLowerCase())) {
+                throw new Error('Feed names must be unique within this provider.');
+            }
+            return name;
+        }
+
+        function addFeed(provider) {
+            if (provider.draft) {
+                provider.draft.querySelector('.feed-name').focus();
+                return;
+            }
+
+            const row = feedRowTemplate.content.firstElementChild.cloneNode(true);
+            const input = row.querySelector('.feed-name');
+            const addButton = row.querySelector('.save-feed-btn');
+            const cancelButton = row.querySelector('.delete-feed-btn');
+            const feedback = row.querySelector('.form-feedback');
+
+            input.setAttribute('aria-label', `New feed name for ${provider.name}`);
+            addButton.textContent = 'Add feed';
+            cancelButton.classList.remove('delete-feed-btn');
+            cancelButton.classList.add('cancel-add-feed');
+            cancelButton.textContent = 'Cancel';
+            provider.draft = row;
+            provider.list.append(row);
+            provider.empty.hidden = true;
+            input.focus();
+
+            function closeDraft() {
+                row.remove();
+                provider.draft = null;
+                provider.empty.hidden = provider.feeds.length > 0;
+            }
+
+            cancelButton.addEventListener('click', () => {
+                closeDraft();
+                provider.addButton.focus();
+            });
+            input.addEventListener('input', () => { feedback.hidden = true; });
+            row.addEventListener('submit', async event => {
+                event.preventDefault();
+                if (addButton.disabled) return;
+                addButton.disabled = true;
+                cancelButton.disabled = true;
+                input.readOnly = true;
+                try {
+                    const name = readFeedName(input, provider);
+                    const feed = { name, id: FeedSettings.createFeedId() };
+                    await saveFeeds(provider, [...provider.feeds, feed]);
+                    closeDraft();
+                    const newRow = createFeedRow(provider, feed);
+                    provider.list.append(newRow);
+                    newRow.querySelector('.feed-name').focus();
+                } catch (error) {
+                    showError(feedback, error);
+                    input.focus();
+                } finally {
+                    addButton.disabled = false;
+                    cancelButton.disabled = false;
+                    input.readOnly = false;
+                }
+            });
+        }
+
+        function createFeedRow(provider, feed) {
+            const row = feedRowTemplate.content.firstElementChild.cloneNode(true);
+            const input = row.querySelector('.feed-name');
+            const saveButton = row.querySelector('.save-feed-btn');
+            const deleteButton = row.querySelector('.delete-feed-btn');
+            const feedback = row.querySelector('.form-feedback');
+
+            function setSavedName() {
+                input.value = feed.name;
+                input.setAttribute('aria-label', `${provider.name} — ${feed.name} feed name`);
+                deleteButton.setAttribute('aria-label', `Delete ${provider.name} — ${feed.name}`);
+                saveButton.disabled = true;
+                feedback.hidden = true;
+            }
+
+            setSavedName();
+            input.addEventListener('input', () => {
+                saveButton.disabled = input.value.trim() === feed.name;
+                feedback.hidden = true;
+            });
+            input.addEventListener('keydown', event => {
+                if (event.key === 'Escape' && !input.readOnly) setSavedName();
+            });
+            row.addEventListener('submit', async event => {
+                event.preventDefault();
+                if (saveButton.disabled || input.readOnly) return;
+
+                input.readOnly = true;
+                deleteButton.disabled = true;
+                try {
+                    const name = readFeedName(input, provider, feed);
+                    const renamed = { ...feed, name };
+                    await saveFeeds(provider, provider.feeds.map(item => item === feed ? renamed : item));
+                    feed = renamed;
+                    if (document.activeElement === saveButton) input.focus();
+                    setSavedName();
+                } catch (error) {
+                    showError(feedback, error);
+                } finally {
+                    input.readOnly = false;
+                    deleteButton.disabled = false;
+                }
+            });
+            deleteButton.addEventListener('click', () => openDeleteDialog(provider, feed, row));
+            return row;
+        }
+
+        function openDeleteDialog(provider, feed, row) {
+            document.getElementById('deleteFeedText').textContent = `Delete “${feed.name}” from ${provider.name}?`;
+            const feedback = document.getElementById('deleteFeedError');
+            feedback.hidden = true;
+
+            confirmDeleteButton.onclick = async () => {
+                confirmDeleteButton.disabled = true;
+                cancelDeleteButton.disabled = true;
+                try {
+                    await saveFeeds(provider, provider.feeds.filter(item => item !== feed), feed);
+                    deleteDialog.close();
+                    row.remove();
+                    provider.empty.hidden = provider.feeds.length > 0 || Boolean(provider.draft);
+                    provider.addButton.focus();
+                } catch (error) {
+                    showError(feedback, error);
+                } finally {
+                    confirmDeleteButton.disabled = false;
+                    cancelDeleteButton.disabled = false;
+                }
+            };
+            deleteDialog.showModal();
+        }
+
+        function initializeProviders() {
+            const cards = document.querySelectorAll('.provider-card');
+            let providers;
+            try {
+                ({ providers } = FeedSettings.read());
+            } catch (error) {
+                showError(document.getElementById('providerLoadError'), error);
+                cards.forEach(card => { card.querySelector('.add-feed-btn').disabled = true; });
+                document.getElementById('totalFeeds').textContent = '—';
+                return;
+            }
+
+            for (const card of cards) {
+                const name = card.dataset.provider;
+                const provider = {
+                    name,
+                    feeds: providers[name],
+                    addButton: card.querySelector('.add-feed-btn'),
+                    list: card.querySelector('.feed-list'),
+                    empty: card.querySelector('.feed-empty'),
+                    draft: null
+                };
+                provider.list.append(...provider.feeds.map(feed => createFeedRow(provider, feed)));
+                provider.empty.hidden = provider.feeds.length > 0;
+                provider.addButton.addEventListener('click', () => addFeed(provider));
+            }
+            updateSummary(providers);
+        }
+
+        initializeProviders();
     </script>
 </body>
 </html>

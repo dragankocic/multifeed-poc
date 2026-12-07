@@ -6,6 +6,7 @@
     <title>Settings</title>
     <link rel="stylesheet" href="../style.css">
     <script src="../auth.js"></script>
+    <script src="feed_settings_storage.js"></script>
     <style>
         .page-title-row {
             display: flex;
@@ -156,23 +157,7 @@
                 </div>
                 <div>
                     <label>Feeds</label>
-                    <div class="feed-selection-grid" id="feedSelectionGrid">
-                        <label class="feed-option">
-                            <input type="checkbox" value="SportRadar - Feed 1" checked>
-                            <span><strong>SportRadar - Feed 1</strong><br><span style="color: #666;">12 groups</span></span>
-                            <span class="status-badge status-mapped">Up</span>
-                        </label>
-                        <label class="feed-option">
-                            <input type="checkbox" value="SportRadar - Feed 2">
-                            <span><strong>SportRadar - Feed 2</strong><br><span style="color: #666;">4 groups</span></span>
-                            <span class="status-badge status-unmapped">Error</span>
-                        </label>
-                        <label class="feed-option">
-                            <input type="checkbox" value="ExeFeed - Feed 1" checked>
-                            <span><strong>ExeFeed - Feed 1</strong><br><span style="color: #666;">8 groups</span></span>
-                            <span class="status-badge status-mapped">Up</span>
-                        </label>
-                    </div>
+                    <div class="feed-selection-grid" id="feedSelectionGrid"></div>
                 </div>
             </div>
             <p id="consumerSaveError" class="form-feedback" role="alert" hidden></p>
@@ -203,45 +188,37 @@
             const deleteConsumerDialog = document.getElementById('deleteConsumerDialog');
             const deleteConsumerText = document.getElementById('deleteConsumerText');
             const deleteConsumerError = document.getElementById('deleteConsumerError');
-            let consumerToDelete = null;
-            let feedCheckboxes = [...document.querySelectorAll('#feedSelectionGrid input[type="checkbox"]')];
-            let consumers = [
-                { id: 'consumer-1', name: 'Consumer 1', type: 'Kafka', feeds: ['SportRadar - Feed 1', 'ExeFeed - Feed 1'] },
-                { id: 'consumer-2', name: 'Consumer 2', type: 'Kafka', feeds: ['SportRadar - Feed 2'] }
-            ];
+            const feedSelectionGrid = document.getElementById('feedSelectionGrid');
+            const saveError = document.getElementById('consumerSaveError');
+            const confirmDeleteButton = document.getElementById('confirmDeleteConsumerBtn');
             const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-            const storageKey = 'multifeed:consumers:v1';
-
-            function readStoredConsumers() {
-                const saved = localStorage.getItem(storageKey);
-                if (saved === null) return consumers;
-                const parsed = JSON.parse(saved);
-                if (!Array.isArray(parsed) || parsed.some(item => !item || typeof item.name !== 'string' || !Array.isArray(item.feeds))) {
-                    throw new Error('Saved consumer settings could not be read. Reload after restoring the saved data.');
-                }
-                return parsed;
-            }
-
-            try { consumers = readStoredConsumers(); }
-            catch { saveConsumerBtn.disabled = true; }
-            function refreshFeedChoices(){
-                const saved=localStorage.getItem('multifeed:provider-settings:v1');
-                if(!saved)return;
-                const providers=JSON.parse(saved);
-                document.getElementById('feedSelectionGrid').innerHTML=Object.entries(providers).flatMap(([provider,feeds])=>feeds.map(feed=>{const label=provider+' - '+feed.name;return `<label class="feed-option"><input type="checkbox" value="${escape(label)}"><span>${escape(label)}</span></label>`;})).join('');
-                feedCheckboxes=[...document.querySelectorAll('#feedSelectionGrid input[type="checkbox"]')];
-            }
-            let currentMode = 'create';
+            let consumerToDelete = null;
+            let consumers = [];
+            let feedCheckboxes = [];
             let editingConsumerId = null;
 
-            function renderConsumers() {
+            function refreshFeedChoices(providers) {
+                const choices = FeedSettings.feedOptions(providers);
+                feedSelectionGrid.innerHTML = choices.map(({ id, label, groups, status }) => `
+                    <label class="feed-option">
+                        <input type="checkbox" value="${escape(id)}">
+                        <span><strong>${escape(label)}</strong>${groups ? `<br><span style="color: #666;">${escape(groups)} groups</span>` : ''}</span>
+                        ${status ? `<span class="status-badge ${status === 'Up' ? 'status-mapped' : 'status-unmapped'}">${escape(status)}</span>` : ''}
+                    </label>
+                `).join('') || '<p>No feeds available.</p>';
+                feedCheckboxes = [...feedSelectionGrid.querySelectorAll('input')];
+            }
+
+            function renderConsumers(settings) {
+                consumers = settings.consumers;
+                const feedLabels = new Map(FeedSettings.feedOptions(settings.providers).map(({ id, label }) => [id, label]));
                 consumersTableBody.innerHTML = consumers.map(consumer => `
                     <tr>
                         <td class="market-name">${escape(consumer.name)}</td>
-                        <td>${consumer.type}</td>
+                        <td>${escape(consumer.type)}</td>
                         <td>
                             <div class="consumer-feeds">
-                                ${consumer.feeds.map(feed => `<span class="feed-chip">${escape(feed)}</span>`).join('')}
+                                ${consumer.feeds.map(feed => `<span class="feed-chip">${escape(feedLabels.get(feed) ?? feed)}</span>`).join('')}
                             </div>
                         </td>
                         <td>${consumer.feeds.length}</td>
@@ -269,27 +246,29 @@
                 deleteConsumerDialog.showModal();
             });
 
-            document.getElementById('confirmDeleteConsumerBtn').addEventListener('click', () => {
-                if (!consumerToDelete) return;
+            confirmDeleteButton.addEventListener('click', async () => {
+                const selected = consumerToDelete;
+                if (!selected || confirmDeleteButton.disabled) return;
+
+                confirmDeleteButton.disabled = true;
                 try {
-                    const fresh = readStoredConsumers();
-                    const current = fresh.find(consumer => consumer.id === consumerToDelete.id);
-                    if (JSON.stringify(current) !== JSON.stringify(consumerToDelete)) {
-                        throw new Error('This consumer changed. Reload and review it before deleting.');
-                    }
-                    const next = fresh.filter(consumer => consumer.id !== consumerToDelete.id);
-                    localStorage.setItem(storageKey, JSON.stringify(next));
-                    consumers = next;
+                    const settings = await FeedSettings.update(fresh => {
+                        const current = fresh.consumers.find(consumer => consumer.id === selected.id);
+                        if (JSON.stringify(current) !== JSON.stringify(selected)) {
+                            throw new Error('This consumer changed. Reload and review it before deleting.');
+                        }
+                        fresh.consumers = fresh.consumers.filter(consumer => consumer.id !== selected.id);
+                    });
+                    deleteConsumerDialog.close();
+                    renderConsumers(settings);
+                    const remainingDeleteButton = consumersTableBody.querySelector('.delete-consumer-btn');
+                    (remainingDeleteButton || document.getElementById('openCreateConsumerBtn')).focus();
                 } catch (error) {
                     deleteConsumerError.textContent = error.message;
                     deleteConsumerError.hidden = false;
-                    return;
+                } finally {
+                    confirmDeleteButton.disabled = false;
                 }
-
-                deleteConsumerDialog.close();
-                renderConsumers();
-                const remainingDeleteButton = consumersTableBody.querySelector('.delete-consumer-btn');
-                (remainingDeleteButton || document.getElementById('openCreateConsumerBtn')).focus();
             });
 
             function selectedFeeds() {
@@ -305,42 +284,64 @@
             }
 
             function openConsumerModal(mode, consumer = null) {
-                let readError='';try { refreshFeedChoices(); } catch { readError='Feed choices could not be read. Reload and try again.'; }
-                const error=document.getElementById('consumerSaveError');error.hidden=!readError&&!saveConsumerBtn.disabled;
-                error.textContent=readError||'Saved consumer settings could not be read. Reload after restoring the saved data.';
-                if(readError)saveConsumerBtn.disabled=true;
-                currentMode = mode;
+                saveError.hidden = true;
+                saveConsumerBtn.disabled = false;
+                try {
+                    refreshFeedChoices(FeedSettings.read().providers);
+                } catch (error) {
+                    saveError.textContent = error.message;
+                    saveError.hidden = false;
+                    saveConsumerBtn.disabled = true;
+                }
                 editingConsumerId = consumer?.id || null;
                 consumerModalTitle.textContent = mode === 'edit' ? 'Edit Consumer' : 'Create Consumer';
                 consumerNameInput.value = consumer?.name || '';
-                setSelectedFeeds(consumer?.feeds || ['SportRadar - Feed 1', 'ExeFeed - Feed 1']);
+                setSelectedFeeds(consumer?.feeds || FeedSettings.defaultConsumerFeedIds);
                 saveConsumerBtn.textContent = mode === 'edit' ? 'Save changes' : 'Create consumer';
                 consumerModal.style.display = 'flex';
             }
 
             document.getElementById('openCreateConsumerBtn').addEventListener('click', () => openConsumerModal('create'));
-            saveConsumerBtn.addEventListener('click', () => {
+            saveConsumerBtn.addEventListener('click', async () => {
+                if (saveConsumerBtn.disabled) return;
                 const name = consumerNameInput.value.trim();
-                const error=document.getElementById('consumerSaveError');
+                const feeds = selectedFeeds();
+                const id = editingConsumerId;
+                const selected = consumers.find(consumer => consumer.id === id);
+
+                saveConsumerBtn.disabled = true;
+                saveError.hidden = true;
                 try {
-                    if(!name)throw Error('Enter a consumer name.');
-                    const fresh=readStoredConsumers();
-                    if(fresh.some(consumer=>consumer.id!==editingConsumerId&&consumer.name.toLowerCase()===name.toLowerCase()))throw Error('A consumer with this name already exists.');
-                    const feeds=selectedFeeds();
-                    if(!feeds.length)throw Error('Select at least one feed.');
-                    const providerData=JSON.parse(localStorage.getItem('multifeed:provider-settings:v1')||'null');
-                    if(providerData){const available=Object.entries(providerData).flatMap(([provider,rows])=>rows.map(row=>provider+' - '+row.name));if(feeds.some(feed=>!available.includes(feed)))throw Error('Selected feeds changed. Close and reopen this window.');}
-                    if(currentMode==='edit'&&JSON.stringify(fresh.find(item=>item.id===editingConsumerId))!==JSON.stringify(consumers.find(item=>item.id===editingConsumerId)))throw Error('This consumer changed. Reload and review it before saving.');
-                    const next=fresh.map(consumer=>({...consumer}));
-                    if(currentMode==='edit'){
-                        const consumer=next.find(item=>item.id===editingConsumerId);
-                        if(!consumer)throw Error('This consumer no longer exists.');
-                        consumer.name=name;consumer.feeds=feeds;
-                    }else next.push({id:'consumer-'+Date.now(),name,type:'Kafka',feeds});
-                    localStorage.setItem(storageKey,JSON.stringify(next));consumers=next;
-                }catch(problem){error.textContent=problem.message;error.hidden=false;return;}
-                consumerModal.style.display = 'none';
-                renderConsumers();
+                    if (!name) throw new Error('Enter a consumer name.');
+                    if (!feeds.length) throw new Error('Select at least one feed.');
+                    const settings = await FeedSettings.update(fresh => {
+                        if (fresh.consumers.some(consumer => consumer.id !== id && consumer.name.toLowerCase() === name.toLowerCase())) {
+                            throw new Error('A consumer with this name already exists.');
+                        }
+                        const available = new Set(FeedSettings.feedOptions(fresh.providers).map(feed => feed.id));
+                        if (feeds.some(feed => !available.has(feed))) {
+                            throw new Error('Selected feeds changed. Close and reopen this window.');
+                        }
+
+                        if (id) {
+                            const current = fresh.consumers.find(consumer => consumer.id === id);
+                            if (!current || JSON.stringify(current) !== JSON.stringify(selected)) {
+                                throw new Error('This consumer changed. Reload and review it before saving.');
+                            }
+                            current.name = name;
+                            current.feeds = feeds;
+                        } else {
+                            fresh.consumers.push({ id: 'consumer-' + Date.now(), name, type: 'Kafka', feeds });
+                        }
+                    });
+                    consumerModal.style.display = 'none';
+                    renderConsumers(settings);
+                } catch (error) {
+                    saveError.textContent = error.message;
+                    saveError.hidden = false;
+                } finally {
+                    saveConsumerBtn.disabled = false;
+                }
             });
             document.getElementById('closeConsumerModalBtn').addEventListener('click', () => {
                 consumerModal.style.display = 'none';
@@ -354,7 +355,13 @@
                 }
             });
 
-            renderConsumers();
+            try {
+                renderConsumers(FeedSettings.read());
+            } catch (error) {
+                const cell = consumersTableBody.insertRow().insertCell();
+                cell.colSpan = 5;
+                cell.textContent = error.message;
+            }
         });
     </script>
 </body>
