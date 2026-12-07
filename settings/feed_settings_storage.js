@@ -82,9 +82,28 @@ const FeedSettings = (() => {
         return navigator.locks ? navigator.locks.request(storageKey, commit) : commit();
     }
 
+    function saveProviderFeeds(provider, previousFeeds, nextFeeds) {
+        const expected = JSON.stringify(previousFeeds);
+        return update(settings => {
+            const currentFeeds = settings.providers[provider];
+            if (JSON.stringify(currentFeeds) !== expected) {
+                throw new Error('Provider settings changed. Reload and review them before saving.');
+            }
+
+            const remainingIds = new Set(nextFeeds.map(feed => feed.id));
+            const deletedIds = new Set(currentFeeds.map(feed => feed.id).filter(id => !remainingIds.has(id)));
+            if (deletedIds.size) {
+                for (const consumer of settings.consumers) {
+                    consumer.feeds = consumer.feeds.filter(id => !deletedIds.has(id));
+                }
+            }
+            settings.providers[provider] = nextFeeds;
+        });
+    }
+
     function createFeedId() {
         return 'feed-' + (crypto.randomUUID?.() || Date.now() + '-' + Math.random().toString(16).slice(2));
     }
 
-    return { read, update, feedOptions, createFeedId, defaultConsumerFeedIds };
+    return { read, update, saveProviderFeeds, feedOptions, createFeedId, defaultConsumerFeedIds };
 })();

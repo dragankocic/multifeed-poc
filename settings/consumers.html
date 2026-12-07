@@ -218,7 +218,7 @@
                         <td>${escape(consumer.type)}</td>
                         <td>
                             <div class="consumer-feeds">
-                                ${consumer.feeds.map(feed => `<span class="feed-chip">${escape(feedLabels.get(feed) ?? feed)}</span>`).join('')}
+                                ${consumer.feeds.map(feed => `<span class="feed-chip">${escape(feedLabels.get(feed) ?? feed)}</span>`).join('') || 'No feeds'}
                             </div>
                         </td>
                         <td>${consumer.feeds.length}</td>
@@ -313,7 +313,7 @@
                 saveError.hidden = true;
                 try {
                     if (!name) throw new Error('Enter a consumer name.');
-                    if (!feeds.length) throw new Error('Select at least one feed.');
+                    if (!feeds.length && selected?.feeds.length !== 0) throw new Error('Select at least one feed.');
                     const settings = await FeedSettings.update(fresh => {
                         if (fresh.consumers.some(consumer => consumer.id !== id && consumer.name.toLowerCase() === name.toLowerCase())) {
                             throw new Error('A consumer with this name already exists.');

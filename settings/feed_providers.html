@@ -211,17 +211,8 @@
             document.getElementById('totalFeeds').textContent = Object.values(providers).flat().length;
         }
 
-        async function saveFeeds(provider, nextFeeds, deletedFeed = null) {
-            const expected = JSON.stringify(provider.feeds);
-            const { providers } = await FeedSettings.update(settings => {
-                if (JSON.stringify(settings.providers[provider.name]) !== expected) {
-                    throw new Error('Provider settings changed. Reload and review them before saving.');
-                }
-                if (deletedFeed && settings.consumers.some(consumer => consumer.feeds.includes(deletedFeed.id))) {
-                    throw new Error('This feed is used by a consumer. Remove the feed from the consumer before deleting it.');
-                }
-                settings.providers[provider.name] = nextFeeds;
-            });
+        async function saveFeeds(provider, nextFeeds) {
+            const { providers } = await FeedSettings.saveProviderFeeds(provider.name, provider.feeds, nextFeeds);
             provider.feeds = nextFeeds;
             updateSummary(providers);
         }
@@ -341,7 +332,7 @@
         }
 
         function openDeleteDialog(provider, feed, row) {
-            document.getElementById('deleteFeedText').textContent = `Delete “${feed.name}” from ${provider.name}?`;
+            document.getElementById('deleteFeedText').textContent = `Delete “${feed.name}” from ${provider.name}? Any links to consumers will also be removed.`;
             const feedback = document.getElementById('deleteFeedError');
             feedback.hidden = true;
 
@@ -349,7 +340,7 @@
                 confirmDeleteButton.disabled = true;
                 cancelDeleteButton.disabled = true;
                 try {
-                    await saveFeeds(provider, provider.feeds.filter(item => item !== feed), feed);
+                    await saveFeeds(provider, provider.feeds.filter(item => item !== feed));
                     deleteDialog.close();
                     row.remove();
                     provider.empty.hidden = provider.feeds.length > 0 || Boolean(provider.draft);
