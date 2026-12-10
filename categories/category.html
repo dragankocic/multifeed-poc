@@ -294,11 +294,6 @@
                     const mapUrl = category.status === 'Mapped'
                         ? `map_category.html?provider=${encodeURIComponent(category.provider)}&provId=${encodeURIComponent(category.provId)}&provName=${encodeURIComponent(category.provName)}&internalId=${encodeURIComponent(category.internalId)}`
                         : `map_category.html?provider=${encodeURIComponent(category.provider)}&provId=${encodeURIComponent(category.provId)}&provName=${encodeURIComponent(category.provName)}`;
-                    const mapLabel = 'Manage mapping';
-                    const viewButton = category.status === 'Mapped'
-                        ? `<a href="view_category.html?id=${encodeURIComponent(category.internalId)}&name=${encodeURIComponent(category.internalName)}" class="btn-action" style="background-color: #007bff; text-decoration: none; display: inline-block;">View</a>`
-                        : '';
-
                     return `
                         <tr>
                             <td style="font-weight: 500;">${category.provider}</td>
@@ -309,8 +304,7 @@
                             <td><span class="status-badge ${badgeClass}">${category.status}</span></td>
                             <td style="text-align: right;">
                                 <span class="row-actions">
-                                    ${viewButton}
-                                    <a href="${mapUrl}" class="btn-action" style="text-decoration: none; display: inline-block;">${mapLabel}</a>
+                                    <a href="${mapUrl}" class="btn-action" style="text-decoration: none; display: inline-block;">Manage mapping</a>
                                 </span>
                             </td>
                         </tr>

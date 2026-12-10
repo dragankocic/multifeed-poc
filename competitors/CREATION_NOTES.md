@@ -6,7 +6,7 @@ Prototype proposal, 20 October 2026. Browser data only; no backend commands or l
 
 Open Competitor Workspace → Provider Competitors → SportRadar → Soccer → Team. Newcastle United (`sr:competitor:demo-newcastle`, a synthetic demo ID) is initially unmapped and has no corresponding competitor.
 
-- **Create competitor** is available on an unmapped provider row and inside its Map dialog.
+- Open **Map** for an unmapped provider competitor, then select **Create competitor**.
 - Review the source provider/ID and the fixed sport/type. Edit the suggested name if needed.
 - **Create and map** saves one competitor and one association together, then opens its overview. The overview shows the originating provider and source ID. The competitor is available in subsequent mapping selections.
 - **Map to existing competitor** opens the compatible competitor selection instead.

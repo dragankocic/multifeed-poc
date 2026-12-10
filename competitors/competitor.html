@@ -129,7 +129,6 @@
             let currentDetailCompetitorId = '';
             let createSourceId = '';
             let createRevision = 0;
-            let createTrigger = null;
             const statusFor = item => item.internalId ? 'Mapped' : 'Unmapped';
             const badgeClass = status => status === 'Mapped' ? 'status-mapped' : 'status-unmapped';
             const entityById = id => competitors.find(item => item.id === id);
@@ -171,9 +170,8 @@
             function renderProviderView() {
                 workspaceHead.innerHTML = '<tr><th>Feed Provider</th><th>Provider ID</th><th>Provider Name</th><th>Sport</th><th>Type</th><th>Mapping Status</th><th style="text-align: right;">Action</th></tr>';
                 const rows = pagedRows(providerCompetitors.filter(item => (providerFilter.value === 'all' || item.provider === providerFilter.value) && (statusFilter.value === 'all' || statusFor(item) === statusFilter.value) && matchesCommon(item)));
-                workspaceBody.innerHTML = rows.length ? rows.map(item => { const mapped = entityById(item.internalId); const status = statusFor(item); return `<tr><td>${item.provider}</td><td style="color: #6c757d;">${item.providerId}</td><td class="market-name">${escapeHtml(item.name)}</td><td>${item.sport}</td><td>${displayType(item)}</td><td><span class="status-badge ${badgeClass(status)}">${status}</span></td><td style="text-align: right;"><span class="row-actions">${mapped ? `<button type="button" class="btn-action view-competitor-btn" data-id="${mapped.id}" style="background-color: #007bff;">View</button>` : ''}${!mapped ? `<button type="button" class="btn-action create-provider-btn" data-id="${item.id}">Create competitor</button>` : ''}<button type="button" class="btn-action map-provider-btn" data-id="${item.id}">${status === 'Mapped' ? 'Edit mapping' : 'Map'}</button></span></td></tr>`; }).join('') : '<tr><td colspan="7" style="text-align: center; color: #888; padding: 20px;">No provider competitors found.</td></tr>';
+                workspaceBody.innerHTML = rows.length ? rows.map(item => { const mapped = entityById(item.internalId); const status = statusFor(item); return `<tr><td>${item.provider}</td><td style="color: #6c757d;">${item.providerId}</td><td class="market-name">${escapeHtml(item.name)}</td><td>${item.sport}</td><td>${displayType(item)}</td><td><span class="status-badge ${badgeClass(status)}">${status}</span></td><td style="text-align: right;"><span class="row-actions">${mapped ? `<button type="button" class="btn-action view-competitor-btn" data-id="${mapped.id}" style="background-color: #007bff;">View</button>` : ''}<button type="button" class="btn-action map-provider-btn" data-id="${item.id}">${status === 'Mapped' ? 'Edit mapping' : 'Map'}</button></span></td></tr>`; }).join('') : '<tr><td colspan="7" style="text-align: center; color: #888; padding: 20px;">No provider competitors found.</td></tr>';
                 workspaceBody.querySelectorAll('.view-competitor-btn').forEach(button => button.addEventListener('click', () => showDetail(button.dataset.id)));
-                workspaceBody.querySelectorAll('.create-provider-btn').forEach(button => button.addEventListener('click', () => openCreateCompetitor(button.dataset.id, button)));
                 workspaceBody.querySelectorAll('.map-provider-btn').forEach(button => button.addEventListener('click', () => openMapModal(button.dataset.id)));
             }
             function render() {
@@ -225,7 +223,7 @@
                 document.querySelectorAll('.map-candidate-row').forEach(row => row.addEventListener('click', () => { selectedMappingCandidateId = row.dataset.id; renderMapCandidates(); }));
             }
             function closeMapModal() { mapModal.style.display = 'none'; selectedProviderCompetitor = null; selectedMappingCandidateId = ''; }
-            function openCreateCompetitor(sourceId, trigger) {
+            function openCreateCompetitor(sourceId) {
                 try { state = model.load(localStorage); competitors = state.competitors; providerCompetitors = state.providerCompetitors; }
                 catch (error) { window.alert(error.message); return; }
                 document.getElementById('competitorFeedback').hidden = true;
@@ -233,7 +231,6 @@
                 if (!source || source.internalId) return;
                 createSourceId = source.id;
                 createRevision = state.revision;
-                createTrigger = trigger || document.getElementById('createFromMapBtn');
                 closeMapModal();
                 document.getElementById('newCompetitorName').value = source.name;
                 document.getElementById('createSourceSummary').innerHTML = [['Provider', source.provider], ['Provider competitor', source.name], ['Provider ID', source.providerId], ['Sport / type', source.sport + ' / ' + displayType(source)]].map(([label, value]) => `<div><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`).join('');
@@ -243,8 +240,8 @@
             }
             function closeCreateCompetitor() {
                 document.getElementById('createCompetitorModal').style.display = 'none';
+                workspaceBody.querySelector(`.map-provider-btn[data-id="${CSS.escape(createSourceId)}"]`)?.focus();
                 createSourceId = '';
-                createTrigger?.focus();
             }
             function confirmCreateCompetitor() {
                 try {

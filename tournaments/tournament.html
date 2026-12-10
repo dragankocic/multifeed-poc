@@ -210,7 +210,6 @@
     <script src="../pagination.js"></script>
     <script src="../categories/category_mapping_model.js"></script>
     <script src="tournament_mapping_model.js"></script>
-    <script src="tournament_source_creation.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const api=TournamentMappingDemo;
@@ -306,10 +305,6 @@
                 });
             }
 
-            workspaceBody.addEventListener('click', event => {
-                const button=event.target.closest('[data-create-tournament]');
-                if(button)window.CreateTournamentFromProvider({provider:button.dataset.provider,sourceId:button.dataset.createTournament});
-            });
             function renderProviderView() {
                 workspaceHead.innerHTML = `
                     <tr>
@@ -346,11 +341,6 @@
                     const mapUrl = tournament.status === 'Mapped'
                         ? `map_tournament.html?provider=${encodeURIComponent(tournament.provider)}&sport=${encodeURIComponent(tournament.sport)}&category=${encodeURIComponent(tournament.category)}&provId=${encodeURIComponent(tournament.provId)}&provName=${encodeURIComponent(tournament.provName)}&internalId=${encodeURIComponent(tournament.internalId)}`
                         : `map_tournament.html?provider=${encodeURIComponent(tournament.provider)}&sport=${encodeURIComponent(tournament.sport)}&category=${encodeURIComponent(tournament.category)}&provId=${encodeURIComponent(tournament.provId)}&provName=${encodeURIComponent(tournament.provName)}`;
-                    const mapLabel = 'Manage mapping';
-                    const viewButton = tournament.status === 'Mapped'
-                        ? `<a href="view_tournament.html?id=${encodeURIComponent(tournament.internalId)}&name=${encodeURIComponent(tournament.internalName)}&sport=${encodeURIComponent(tournament.sport)}&category=${encodeURIComponent(tournament.category)}&primaryFeed=${encodeURIComponent(tournament.primaryFeed)}" class="btn-action" style="background-color: #007bff; text-decoration: none; display: inline-block;">View</a>`
-                        : '';
-
                     return `
                         <tr>
                             <td style="font-weight: 500;">${tournament.provider}</td>
@@ -364,9 +354,7 @@
                             <td><span class="status-badge ${badgeClass}">${tournament.status}</span></td>
                             <td style="text-align: right;">
                                 <span class="row-actions">
-                                    ${viewButton}
-                                    ${tournament.status === 'Unmapped' ? `<button type="button" class="btn-action" data-create-tournament="${escape(tournament.provId)}" data-provider="${escape(tournament.provider)}">Create tournament</button>` : ''}
-                                    <a href="${mapUrl}" class="btn-action" style="text-decoration: none; display: inline-block;">${mapLabel}</a>
+                                    <a href="${mapUrl}" class="btn-action" style="text-decoration: none; display: inline-block;">Manage mapping</a>
                                 </span>
                             </td>
                         </tr>
